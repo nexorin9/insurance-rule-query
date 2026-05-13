@@ -1,0 +1,50 @@
+{
+  "name": "insurance-rule-query",
+  "version": "1.0.0",
+  "description": "面向医保窗口人员和导医的可解释查询工具：输入患者诊断码、手术操作码或收费项目码，快速查出该条目在医保报销中的命中/拒绝路径，并给出通俗中文解释。解决窗口人员被患者追问「为什么不能报」时无法即时回答的痛点。",
+  "main": "index.js",
+  "bin": {
+    "ir-query": "./dist/bin/cli.js"
+  },
+  "files": [
+    "dist",
+    "data",
+    "web",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "prebuild": "echo '开始编译 TypeScript...'",
+    "build": "tsc",
+    "postbuild": "echo '编译完成'",
+    "preclean": "echo '清理构建产物...'",
+    "clean": "rm -rf dist",
+    "postclean": "echo '清理完成'",
+    "start": "node dist/bin/cli.js",
+    "dev": "ts-node src/bin/cli.ts",
+    "test": "jest"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@types/inquirer": "^9.0.9",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^25.6.1",
+    "ajv": "^8.20.0",
+    "chalk": "^4.1.2",
+    "commander": "^14.0.3",
+    "inquirer": "^13.4.2",
+    "jest": "^30.4.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3",
+    "yaml": "^2.8.4"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.59.2",
+    "@typescript-eslint/parser": "^8.59.2",
+    "eslint": "^10.3.0",
+    "ts-jest": "^29.4.9"
+  }
+}

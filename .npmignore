@@ -1,0 +1,31 @@
+# 源码和测试（已编译到 dist）
+src/
+tests/
+*.ts
+!*.d.ts
+
+# 构建产物（已通过 files 字段控制，仅保留必要部分）
+# 注意：dist/ 已通过 npm pack 自动包含，但源码被此文件排除
+
+# 开发文件
+.eslintrc.json
+tsconfig.json
+jest.config.js
+
+# 临时文件
+*.log
+*.tmp
+*.temp
+
+# 本地数据（用户数据不应被包含）
+logs/
+data/sample-rules.json
+data/sample-rules.yaml
+
+# IDE
+.vscode/
+.idea/
+
+# 其他
+.git*
+.nyc_output/

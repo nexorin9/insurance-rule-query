@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>医保规则可解释查询工具</title>
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+  <style>
+    .gradient-bg {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .result-card {
+      animation: slideIn 0.3s ease-out;
+    }
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .loading {
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+  <!-- Header -->
+  <header class="gradient-bg text-white py-6 shadow-lg">
+    <div class="container mx-auto px-4">
+      <h1 class="text-2xl font-bold flex items-center gap-3">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        医保规则可解释查询工具
+      </h1>
+      <p class="text-purple-100 mt-2">面向医保窗口人员和导医的查询工具</p>
+    </div>
+  </header>
+
+  <main class="container mx-auto px-4 py-8">
+    <!-- Query Section -->
+    <section class="bg-white rounded-xl shadow-md p-6 mb-8">
+      <h2 class="text-lg font-semibold text-gray-700 mb-4 flex items-center gap-2">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        查询条件
+      </h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-600 mb-1">诊断码 (ICD-10)</label>
+          <input type="text" id="diagnosisCode" placeholder="如：I25.101"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-600 mb-1">手术操作码</label>
+          <input type="text" id="surgeryCode" placeholder="如：PCI001"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-600 mb-1">收费项目码</label>
+          <input type="text" id="itemCode" placeholder="如：MRI001"
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition">
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-3">
+        <button id="queryBtn" class="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-medium flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          查询
+        </button>
+        <button id="clearBtn" class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-medium">
+          清空
+        </button>
+        <button id="loadSampleBtn" class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition font-medium flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          加载示例数据
+        </button>
+      </div>
+    </section>
+
+    <!-- Loading State -->
+    <div id="loadingState" class="hidden text-center py-12">
+      <div class="loading text-purple-600 text-lg">加载中...</div>
+    </div>
+
+    <!-- Error State -->
+    <div id="errorState" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg mb-8">
+      <p id="errorMessage"></p>
+    </div>
+
+    <!-- Results Section -->
+    <section id="resultsSection" class="hidden">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-gray-700 flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          查询结果
+        </h2>
+        <span id="resultCount" class="text-sm text-gray-500"></span>
+      </div>
+
+      <div id="resultsContainer" class="space-y-4">
+        <!-- Results will be inserted here -->
+      </div>
+
+      <!-- Copy and Export Buttons -->
+      <div class="mt-4 flex justify-end gap-2">
+        <button id="exportResultsBtn" class="hidden px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition font-medium flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          导出文本
+        </button>
+        <button id="copyResultsBtn" class="hidden px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition font-medium flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          复制结果
+        </button>
+      </div>
+    </section>
+
+    <!-- Empty State -->
+    <section id="emptyState" class="hidden text-center py-12 text-gray-500">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <p>请输入查询条件或加载示例数据</p>
+    </section>
+
+    <!-- Data Info -->
+    <section id="dataInfo" class="hidden mt-8 bg-blue-50 border border-blue-200 rounded-lg p-4">
+      <h3 class="font-medium text-blue-800 mb-2">当前加载数据信息</h3>
+      <p class="text-sm text-blue-600">规则总数：<span id="totalRules">0</span> 条</p>
+    </section>
+
+    <!-- History Panel -->
+    <section id="historyPanel" class="hidden mt-8 bg-white rounded-xl shadow-md p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-gray-700 flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          查询历史
+        </h2>
+        <div class="flex gap-2">
+          <button id="clearHistoryBtn" class="px-3 py-1 text-sm bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition">
+            清空历史
+          </button>
+        </div>
+      </div>
+      <div id="historyList" class="space-y-2 max-h-64 overflow-y-auto">
+        <!-- History items will be inserted here -->
+      </div>
+      <p id="historyEmpty" class="hidden text-center text-gray-400 py-4">暂无查询历史</p>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-gray-800 text-gray-400 py-6 mt-12">
+    <div class="container mx-auto px-4 text-center text-sm">
+      <p>医保规则可解释查询工具 v1.0.0</p>
+      <p class="mt-1">帮助窗口人员快速查询医保报销规则</p>
+    </div>
+  </footer>
+
+  <script>
+    // 加载规则引擎
+    let insuranceRules = [];
+    let isDataLoaded = false;
+    /** @type {import('./engine-bundle.js').QueryEngine|null} */
+    let queryEngine = null;
+
+    // 动态导入引擎模块
+    (async function initEngine() {
+      try {
+        const engineModule = await import('./engine-bundle.js');
+        const { createQueryEngine } = engineModule;
+        // 初始创建空的引擎
+        const { ruleIndex, queryEngine: engine } = createQueryEngine([]);
+        queryEngine = engine;
+      } catch (error) {
+        console.warn('引擎模块加载失败，将使用内置查询逻辑:', error);
+      }
+    })();
+
+    // DOM 元素
+    const diagnosisInput = document.getElementById('diagnosisCode');
+    const surgeryInput = document.getElementById('surgeryCode');
+    const itemInput = document.getElementById('itemCode');
+    const queryBtn = document.getElementById('queryBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const loadSampleBtn = document.getElementById('loadSampleBtn');
+    const loadingState = document.getElementById('loadingState');
+    const errorState = document.getElementById('errorState');
+    const errorMessage = document.getElementById('errorMessage');
+    const resultsSection = document.getElementById('resultsSection');
+    const resultsContainer = document.getElementById('resultsContainer');
+    const resultCount = document.getElementById('resultCount');
+    const emptyState = document.getElementById('emptyState');
+    const dataInfo = document.getElementById('dataInfo');
+    const totalRulesSpan = document.getElementById('totalRules');
+    const copyResultsBtn = document.getElementById('copyResultsBtn');
+    const exportResultsBtn = document.getElementById('exportResultsBtn');
+    const historyPanel = document.getElementById('historyPanel');
+    const historyList = document.getElementById('historyList');
+    const historyEmpty = document.getElementById('historyEmpty');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+    // History storage key
+    const HISTORY_KEY = 'insurance_rule_query_history';
+    const MAX_HISTORY_ITEMS = 20;
+
+    // 费用类型映射
+    const categoryMap = {
+      '诊疗项目': { text: '诊疗项目', color: 'blue' },
+      '药品': { text: '药品', color: 'green' },
+      '耗材': { text: '耗材', color: 'yellow' },
+      '服务': { text: '服务', color: 'purple' }
+    };
+
+    // 报销结果解释
+    function getReimbursementExplanation(bxbl, zfbl) {
+      if (bxbl == 100) {
+        return { text: '全额报销', class: 'bg-green-100 text-green-800 border-green-300' };
+      } else if (bxbl > 0) {
+        return { text: `部分报销（报销${bxbl}%，自付${zfbl}%）`, class: 'bg-yellow-100 text-yellow-800 border-yellow-300' };
+      } else {
+        return { text: '不予报销', class: 'bg-red-100 text-red-800 border-red-300' };
+      }
+    }
+
+    // 加载示例数据
+    async function loadSampleData() {
+      showLoading(true);
+      hideError();
+      hideResults();
+
+      try {
+        const response = await fetch('./data/sample-rules.json');
+        if (!response.ok) {
+          throw new Error('无法加载示例数据文件');
+        }
+        insuranceRules = await response.json();
+        isDataLoaded = true;
+
+        // 初始化查询引擎
+        if (queryEngine) {
+          const { createQueryEngine } = await import('./engine-bundle.js');
+          const { queryEngine: engine } = createQueryEngine(insuranceRules);
+          queryEngine = engine;
+        }
+
+        // 更新数据信息
+        totalRulesSpan.textContent = insuranceRules.length;
+        dataInfo.classList.remove('hidden');
+
+        // 显示成功消息
+        showToast(`成功加载 ${insuranceRules.length} 条规则`, 'success');
+      } catch (error) {
+        showError('加载数据失败：' + error.message);
+        console.error('加载错误:', error);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // 执行查询
+    function performQuery() {
+      if (!isDataLoaded) {
+        showError('请先加载示例数据');
+        return;
+      }
+
+      const diagnosis = diagnosisInput.value.trim().toUpperCase();
+      const surgery = surgeryInput.value.trim().toUpperCase();
+      const item = itemInput.value.trim().toUpperCase();
+
+      if (!diagnosis && !surgery && !item) {
+        showError('请至少输入一个查询条件');
+        return;
+      }
+
+      hideError();
+      showLoading(true);
+
+      // 使用 setTimeout 让 UI 有时间更新
+      setTimeout(() => {
+        try {
+          const results = queryRules(diagnosis, surgery, item);
+          displayResults(results);
+          // 添加到历史记录
+          addToHistory({ diagnosis, surgery, item }, results.length);
+        } catch (error) {
+          showError('查询失败：' + error.message);
+        } finally {
+          showLoading(false);
+        }
+      }, 100);
+    }
+
+    // 查询逻辑
+    function queryRules(diagnosis, surgery, item) {
+      // 优先使用引擎
+      if (queryEngine) {
+        const results = queryEngine.queryByCombined({ diagnosis, surgery, item });
+        return results.map(rule => ({
+          ...rule,
+          matchReason: [diagnosis ? `诊断码匹配「${diagnosis}」` : '', surgery ? `手术码匹配「${surgery}」` : '', item ? `项目码匹配「${item}」` : ''].filter(Boolean)
+        }));
+      }
+
+      // 降级到内置查询逻辑
+      const results = [];
+
+      for (const rule of insuranceRules) {
+        let isMatch = false;
+        let matchReason = [];
+
+        // 检查诊断码限制
+        if (diagnosis && rule.zxzd) {
+          const limitDiagnoses = rule.zxzd.split(',').map(d => d.trim().toUpperCase());
+          if (limitDiagnoses.includes(diagnosis)) {
+            isMatch = true;
+            matchReason.push(`符合限制诊断「${diagnosis}」`);
+          }
+        }
+
+        // 检查项目码匹配
+        if (item && rule.xmbm && rule.xmbm.toUpperCase() === item) {
+          isMatch = true;
+          matchReason.push(`项目编码匹配「${item}」`);
+        }
+
+        // 检查手术码
+        if (surgery && rule.xmbm && rule.xmbm.toUpperCase() === surgery) {
+          isMatch = true;
+          matchReason.push(`手术编码匹配「${surgery}」`);
+        }
+
+        // 如果没有特定输入，匹配所有项目（展示全部规则）
+        if (!diagnosis && !surgery && !item) {
+          isMatch = true;
+          matchReason.push('全部规则');
+        }
+
+        if (isMatch) {
+          const explanation = getReimbursementExplanation(rule.bxbl, rule.zfbl);
+          results.push({
+            ...rule,
+            matchReason,
+            explanation
+          });
+        }
+      }
+
+      return results;
+    }
+
+    // 显示结果
+    function displayResults(results) {
+      resultsContainer.innerHTML = '';
+
+      if (results.length === 0) {
+        emptyState.classList.remove('hidden');
+        resultsSection.classList.add('hidden');
+        copyResultsBtn.classList.add('hidden');
+        exportResultsBtn.classList.add('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      resultsSection.classList.remove('hidden');
+      copyResultsBtn.classList.remove('hidden');
+      exportResultsBtn.classList.remove('hidden');
+      resultCount.textContent = `共 ${results.length} 条规则`;
+
+      for (const result of results) {
+        const card = createResultCard(result);
+        resultsContainer.appendChild(card);
+      }
+
+      // Store results for copying
+      window.lastQueryResults = results;
+    }
+
+    // 创建结果卡片
+    function createResultCard(result) {
+      const card = document.createElement('div');
+      card.className = 'result-card bg-white rounded-lg shadow-md p-5 border-l-4 border-purple-500';
+
+      const reimbursement = getReimbursementExplanation(result.bxbl, result.zfbl);
+
+      card.innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-3">
+          <div>
+            <h3 class="font-semibold text-lg text-gray-800">${result.xmmc || '未知名称'}</h3>
+            <p class="text-sm text-gray-500 mt-1">
+              <span class="inline-block bg-gray-100 rounded px-2 py-0.5 mr-2">${result.xmbm || 'N/A'}</span>
+              <span class="inline-block bg-gray-100 rounded px-2 py-0.5">${result.xmlx || '未知类型'}</span>
+            </p>
+          </div>
+          <span class="px-3 py-1 rounded-full text-sm font-medium border ${reimbursement.class}">
+            ${reimbursement.text}
+          </span>
+        </div>
+
+        <div class="space-y-2 text-sm">
+          <div class="flex items-start gap-2">
+            <span class="text-gray-500 min-w-16">费用类别：</span>
+            <span class="text-gray-700">${result.fylb || '未知'}</span>
+          </div>
+          ${result.zxzd ? `
+          <div class="flex items-start gap-2">
+            <span class="text-gray-500 min-w-16">限制诊断：</span>
+            <span class="text-gray-700">${result.zxzd}</span>
+          </div>
+          ` : ''}
+          ${result.tsxz ? `
+          <div class="flex items-start gap-2">
+            <span class="text-gray-500 min-w-16">特殊限制：</span>
+            <span class="text-amber-700 bg-amber-50 px-2 py-0.5 rounded">${result.tsxz}</span>
+          </div>
+          ` : ''}
+          ${result.bz ? `
+          <div class="flex items-start gap-2">
+            <span class="text-gray-500 min-w-16">备注：</span>
+            <span class="text-gray-600">${result.bz}</span>
+          </div>
+          ` : ''}
+          ${result.sxbj ? `
+          <div class="flex items-start gap-2">
+            <span class="text-gray-500 min-w-16">生效日期：</span>
+            <span class="text-gray-700">${result.sxbj}</span>
+          </div>
+          ` : ''}
+          ${result.sxrq ? `
+          <div class="flex items-start gap-2">
+            <span class="text-gray-500 min-w-16">失效日期：</span>
+            <span class="text-gray-700">${result.sxrq}</span>
+          </div>
+          ` : ''}
+        </div>
+
+        <div class="mt-3 pt-3 border-t border-gray-100">
+          <p class="text-sm text-purple-600">
+            <strong>匹配原因：</strong>${result.matchReason.join('；')}
+          </p>
+        </div>
+      `;
+
+      return card;
+    }
+
+    // 清空查询
+    function clearQuery() {
+      diagnosisInput.value = '';
+      surgeryInput.value = '';
+      itemInput.value = '';
+      hideResults();
+      hideError();
+      copyResultsBtn.classList.add('hidden');
+      exportResultsBtn.classList.add('hidden');
+      emptyState.classList.remove('hidden');
+    }
+
+    // UI 辅助函数
+    function showLoading(show) {
+      loadingState.classList.toggle('hidden', !show);
+    }
+
+    function showError(message) {
+      errorMessage.textContent = message;
+      errorState.classList.remove('hidden');
+    }
+
+    function hideError() {
+      errorState.classList.add('hidden');
+    }
+
+    function hideResults() {
+      resultsSection.classList.add('hidden');
+    }
+
+    function showToast(message, type = 'info') {
+      // 简单的 toast 提示实现
+      const toast = document.createElement('div');
+      toast.className = `fixed bottom-4 right-4 px-4 py-2 rounded-lg text-white ${
+        type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : 'bg-blue-600'
+      } shadow-lg z-50`;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+
+      setTimeout(() => {
+        toast.remove();
+      }, 3000);
+    }
+
+    // 复制结果到剪贴板
+    function copyResults() {
+      if (!window.lastQueryResults || window.lastQueryResults.length === 0) {
+        showToast('没有可复制的结果', 'error');
+        return;
+      }
+
+      const text = window.lastQueryResults.map((result, idx) => {
+        const reimbursement = getReimbursementExplanation(result.bxbl, result.zfbl);
+        return `${idx + 1}. ${result.xmmc || '未知名称'} (${result.xmbm || 'N/A'})
+   费用类别：${result.fylb || '未知'}
+   报销情况：${reimbursement.text}
+   ${result.zxzd ? '限制诊断：' + result.zxzd : ''}
+   ${result.tsxz ? '特殊限制：' + result.tsxz : ''}
+   ${result.bz ? '备注：' + result.bz : ''}
+   匹配原因：${result.matchReason.join('；')}`;
+      }).join('\n\n');
+
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('结果已复制到剪贴板', 'success');
+      }).catch(() => {
+        showToast('复制失败，请手动选择复制', 'error');
+      });
+    }
+
+    // 历史记录管理
+    function getHistory() {
+      try {
+        const stored = localStorage.getItem(HISTORY_KEY);
+        return stored ? JSON.parse(stored) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveHistory(history) {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+      } catch (e) {
+        console.error('保存历史记录失败:', e);
+      }
+    }
+
+    function addToHistory(queryParams, resultsCount) {
+      const history = getHistory();
+      const entry = {
+        id: Date.now(),
+        timestamp: new Date().toLocaleString('zh-CN'),
+        diagnosis: queryParams.diagnosis || '',
+        surgery: queryParams.surgery || '',
+        item: queryParams.item || '',
+        resultsCount: resultsCount,
+        queryText: [queryParams.diagnosis, queryParams.surgery, queryParams.item].filter(Boolean).join(' + ') || '全部'
+      };
+
+      history.unshift(entry);
+
+      // 限制最多 20 条
+      if (history.length > MAX_HISTORY_ITEMS) {
+        history.splice(MAX_HISTORY_ITEMS);
+      }
+
+      saveHistory(history);
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const history = getHistory();
+
+      if (history.length === 0) {
+        historyPanel.classList.add('hidden');
+        return;
+      }
+
+      historyPanel.classList.remove('hidden');
+      historyList.innerHTML = '';
+      historyEmpty.classList.add('hidden');
+
+      history.forEach((entry) => {
+        const item = document.createElement('div');
+        item.className = 'flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition cursor-pointer';
+        item.innerHTML = `
+          <div class="flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-medium text-gray-700">${entry.queryText}</span>
+              <span class="text-xs text-gray-400">${entry.timestamp}</span>
+            </div>
+            <p class="text-xs text-gray-500 mt-1">${entry.resultsCount} 条规则匹配</p>
+          </div>
+          <button class="delete-history-btn p-1 text-gray-400 hover:text-red-500 transition" data-id="${entry.id}">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        `;
+
+        // 点击历史记录快速查询
+        item.addEventListener('click', (e) => {
+          if (e.target.closest('.delete-history-btn')) return;
+          if (entry.diagnosis) diagnosisInput.value = entry.diagnosis;
+          if (entry.surgery) surgeryInput.value = entry.surgery;
+          if (entry.item) itemInput.value = entry.item;
+          performQuery();
+        });
+
+        // 删除按钮
+        item.querySelector('.delete-history-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteHistoryItem(entry.id);
+        });
+
+        historyList.appendChild(item);
+      });
+    }
+
+    function deleteHistoryItem(id) {
+      const history = getHistory().filter(item => item.id !== id);
+      saveHistory(history);
+      renderHistory();
+    }
+
+    function clearAllHistory() {
+      saveHistory([]);
+      renderHistory();
+      showToast('历史记录已清空', 'success');
+    }
+
+    // 导出查询结果为文本
+    function exportResultsAsText() {
+      if (!window.lastQueryResults || window.lastQueryResults.length === 0) {
+        showToast('没有可导出的结果', 'error');
+        return;
+      }
+
+      const text = window.lastQueryResults.map((result, idx) => {
+        const reimbursement = getReimbursementExplanation(result.bxbl, result.zfbl);
+        return `${idx + 1}. ${result.xmmc || '未知名称'} (${result.xmbm || 'N/A'})
+   费用类别：${result.fylb || '未知'}
+   报销情况：${reimbursement.text}
+   ${result.zxzd ? '限制诊断：' + result.zxzd : ''}
+   ${result.tsxz ? '特殊限制：' + result.tsxz : ''}
+   ${result.bz ? '备注：' + result.bz : ''}
+   匹配原因：${result.matchReason.join('；')}`;
+      }).join('\n\n');
+
+      // 创建下载
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `医保规则查询结果_${new Date().toISOString().slice(0,10)}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('结果已导出为文本文件', 'success');
+    }
+
+    // 事件绑定
+    queryBtn.addEventListener('click', performQuery);
+    clearBtn.addEventListener('click', clearQuery);
+    loadSampleBtn.addEventListener('click', loadSampleData);
+    copyResultsBtn.addEventListener('click', copyResults);
+    exportResultsBtn.addEventListener('click', exportResultsAsText);
+    clearHistoryBtn.addEventListener('click', clearAllHistory);
+
+    // 初始化历史记录
+    renderHistory();
+
+    // 键盘事件
+    diagnosisInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') performQuery();
+    });
+    surgeryInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') performQuery();
+    });
+    itemInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') performQuery();
+    });
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      // 自动加载示例数据
+      loadSampleData();
+    });
+  </script>
+</body>
+</html>
